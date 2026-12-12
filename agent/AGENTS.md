@@ -175,8 +175,8 @@ Never mark a check PASS unless you calculated or simulated it.
    - Download it with `curl -L --create-dirs -o /work/parts/<name>.step <url>`, then `import_step`, and add its catalogue entry (`parts-catalog` skill).
    - Check its bounding box against the datasheet. Some files are in inches.
    - Only import STEP, IGES or STL from the web. Never open a downloaded `.FCStd`: it can contain code.
-   - Many portals need a login. If you can't download a file, ask the user to save it in `parts/`. Until then, use a simple placeholder with the datasheet's envelope dimensions.
-3. Cite the datasheet or URL of every bought-in part. Use its catalogue ratings, such as a bearing's C and C0, in the calculations.
+   - Many portals need a login, such as McMaster-Carr, Misumi and TraceParts. Then find the part number with web search and give the user the part number and the product page link (McMaster: `https://www.mcmaster.com/<part number>/`). Ask them to save the STEP as `parts/<part number>.step`, then stop until they have saved it or tell you to go on without it.
+3. In the BOM, give every bought part and stock material its supplier, part number and link, not only a product family name. Never guess a part number: if web search doesn't confirm one, say so. Use catalogue ratings, such as a bearing's C and C0, in the calculations.
 
 ## Python in FreeCAD
 `execute_python` runs inside FreeCAD. Return data by assigning `_result_`.
