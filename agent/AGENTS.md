@@ -66,9 +66,22 @@ Before you say done:
 3. **Reply in chat** with:
    - the summary table;
    - key dimensions;
-   - the paths to the model, STEP file and report.
+   - the paths to the model, STEP file and report;
+   - the missing tools and suggested tools described below.
 
    Never mark a check PASS unless you calculated or simulated it.
+
+## Missing tools and reusable scripts
+- **Missing tool.** Sometimes a check needs a tool or data you don't have, such as contact or nonlinear FEA, CFD, dynamic simulation, or a material's S–N curve. Don't skip that check silently, and don't fake it. Tell the user, and list it under the report's open items:
+  - what you couldn't verify;
+  - why it matters;
+  - which tool or data would do it;
+  - what you did instead, for example a conservative hand calculation, extra margin, or a physical test.
+- **Suggested tool.** You may write a Python script during the work that would help again, such as a repeated check, a calculation, or a FreeCAD operation. If so, suggest making it permanent, and give:
+  - its name, what it does, and its inputs and outputs;
+  - where it belongs. Something that acts in FreeCAD becomes an MCP tool in `/work/tools/`, following the pattern of `/opt/cad-agent/tools/interference.py`. A pure calculation becomes a skill script in `/work/.claude/skills/<name>/`.
+
+  Add it only when the user agrees.
 
 ## Standard and bought-in parts
 1. **Screws, nuts, washers, threaded rods and inserts:** generate them with the Fasteners workbench, following the `fasteners` skill. Don't model them by hand.
