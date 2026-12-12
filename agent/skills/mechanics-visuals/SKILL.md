@@ -5,6 +5,8 @@ description: Produces clean, correct mechanics teaching figures — Mohr's circl
 
 # Mechanics Visuals
 
+**Tool:** run the commands below with the `mechanics_plot` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 The numbers behind every figure come from `scripts/mech_plots.py`, so the picture and the values always agree.
 
 ## Workflow

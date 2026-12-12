@@ -5,6 +5,8 @@ description: Assembles a design-review package for a mechanical product — requ
 
 # Design Review Package
 
+**Tool:** run the commands below with the `review_tables` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 ## Workflow
 1. **Scope.** Find out the review type (concept / PDR / CDR / production-readiness), the audience, and what already exists. Use what the user has. Generate only the missing pieces, and mark anything generated as a draft for the team to validate.
 2. **Requirements matrix.** Columns: ID | Requirement (shall-statement, measurable) | Source | Verification method (Analysis / Inspection / Demonstration / Test) | Evidence | Status. Rewrite vague requirements into measurable ones and show the original next to the rewrite.

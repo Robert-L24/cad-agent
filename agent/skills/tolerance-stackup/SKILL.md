@@ -5,6 +5,8 @@ description: Runs 1-D tolerance stack-ups (worst-case, RSS, Monte Carlo) on a di
 
 # Tolerance Stack-up
 
+**Tool:** run the commands below with the `tolerance_stackup` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 ## Workflow
 
 1. **Define the gap.** Name the gap being studied and its spec (LSL / USL). Draw the loop in text:

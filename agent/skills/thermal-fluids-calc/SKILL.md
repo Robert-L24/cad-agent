@@ -5,6 +5,8 @@ description: Thermal-fluids design calculations — pipe and duct pressure drop 
 
 # Thermal-Fluids Calculator
 
+**Tool:** run the commands below with the `thermal_fluids` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 Run `scripts/thermo_fluids.py` (CoolProp is preinstalled). Inputs are in SI. Convert first and state the conversion.
 
 ## Workflow

@@ -5,6 +5,8 @@ description: Selects engineering materials with the Ashby method — translate f
 
 # Material Selection (Ashby method)
 
+**Tool:** run the commands below with the `rank_materials` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 ## Workflow
 1. **Translate the design** into four items and write them down:
    - Function (tie, beam, panel, spring, hinge, heat spreader…)

@@ -6,6 +6,7 @@ FreeCAD, send Python to the bridge and put the answer in `_result_`.
 """
 
 from freecad_mcp.server import get_bridge, mcp
+from mcp.server.mcpserver.exceptions import ToolError  # its message reaches the agent; other errors don't
 
 _CODE = r"""
 import FreeCAD, Part
@@ -69,5 +70,5 @@ async def check_interference(document: str = "", min_volume_mm3: float = 0.001) 
     code = f"document = {document!r}\nmin_volume = {float(min_volume_mm3)!r}\n" + _CODE
     result = await (await get_bridge()).execute_python(code)
     if not result.success:
-        raise RuntimeError(result.error_traceback or result.stderr)
+        raise ToolError(result.error_traceback or result.stderr)
     return result.result

@@ -5,6 +5,8 @@ description: Sizes and checks machine elements — bolted joints, shafts (fatigu
 
 # Machine Element Sizing
 
+**Tool:** run the commands below with the `size_machine_element` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 All numbers come from `scripts/me_sizing.py`. Do not do sizing arithmetic in your head.
 
 ## Workflow

@@ -16,9 +16,12 @@ The following skills in `skills/` are copied from https://github.com/BaratiLab/m
 - thermal-fluids-calc
 - tolerance-stackup
 
-Changes: a few lines in the SKILL.md files of quick-fea, thermal-fluids-calc, linkage-synthesis, dfm-review,
-engineering-calc-report and design-review-package. They now say that the packages are preinstalled, point
-to FreeCAD instead of CadQuery and other skills not included here, and write reports as Markdown files.
+Changes: a few lines in the SKILL.md files:
+- They name the MCP tool in `tools/` that runs each skill's script.
+- They say that the packages are preinstalled.
+- They point to FreeCAD instead of CadQuery and other skills not included here.
+- Reports are written as Markdown files.
+
 The scripts are unchanged.
 
 ```

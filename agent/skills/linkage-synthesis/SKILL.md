@@ -5,6 +5,8 @@ description: Synthesizes planar one-degree-of-freedom linkages (four-bar, six-ba
 
 # Linkage synthesis (LinkD method)
 
+**Tool:** run the commands below with the `synthesize_linkage` (synth.py) and `check_linkage` (linkage.py) tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
 Paper: Y. Jadhav, A. Barati Farimani, *LinkD: AutoRegressive Diffusion Model for Mechanical Linkage Synthesis*, arXiv:2601.04054. LinkD builds a mechanism one joint at a time with a causal transformer plus a DDPM, checks every new node kinematically, and resamples a failing node up to K times. Node-level retry raised its valid-generation rate from 29.4% (one-shot) to 99.6%.
 
 **What's bundled.** The paper's representation, validation, kinematics and metric are reproduced exactly (`linkage.py`). The trained model isn't public, so `synth.py` replaces the diffusion sampler with optimization-driven proposals under the same discipline: build node by node, validate the full revolution, use bounded retries, and keep only improvements. Tell the user which generator was used.

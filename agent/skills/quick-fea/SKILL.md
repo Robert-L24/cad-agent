@@ -5,7 +5,9 @@ description: Runs quick linear-static and modal finite-element analysis on a STE
 
 # Quick FEA
 
-gmsh and scikit-fem are preinstalled; run with `python`. Units: mm, N, MPa, t/mm³.
+**Tool:** run the commands below with the `run_fea` tool. Pass everything after the script name as `args`, and the design folder as `workdir`.
+
+Units: mm, N, MPa, t/mm³.
 
 ## Workflow
 1. **Geometry.** Use the user's STEP, or export the FreeCAD part with `export_step` (one solid per run). Remove cosmetic features (logos, small chamfers) that don't carry load. Note the bounding box; you'll use it to pick boundary faces.
