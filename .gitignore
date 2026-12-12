@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+# Local copy of the bridge; the image downloads the pinned release instead.
+freecad-mcp-workbench-*/
+# Created when this folder itself is mounted as /work (designs, chats).
+/designs/
+/parts/
+/tools/
+/.claude/
+/.sessions/

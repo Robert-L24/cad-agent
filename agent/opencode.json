@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "update": "disable",
+  "model": "{env:MODEL}",
+  "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }],
+  "mcp": {
+    "servers": {
+      "freecad": {
+        "type": "local",
+        "command": ["/opt/mcp/bin/python", "/opt/cad-agent/server.py"]
+      }
+    }
+  }
+}

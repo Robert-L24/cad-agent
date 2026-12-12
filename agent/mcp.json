@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "freecad": {
+      "command": "/opt/mcp/bin/python",
+      "args": ["/opt/cad-agent/server.py"]
+    }
+  }
+}
