@@ -1,6 +1,6 @@
 ---
 name: freecad-assembly
-description: How to build mechanical assemblies in FreeCAD 26.3 from Python - Assembly container, grounding, joints (Fixed, Revolute, Slider, Cylindrical...), finding faces and edges by geometry, offsets, solving, multiple instances via links, and checking the result. Use whenever the design has more than one part.
+description: How to build mechanical assemblies in FreeCAD 26.3 from Python - Assembly container, grounding, joints (Fixed, Revolute, Slider, Cylindrical...), finding faces and edges by geometry, offsets, solving, multiple instances via links, checking the result, and ISO 286 fits, bearing seats and clearances between mating parts. Use whenever the design has more than one part.
 ---
 
 # Assemblies in FreeCAD 26.3
@@ -93,6 +93,28 @@ _result_ = {"solve": asm.solve(), "grounded": asm.isPartGrounded(base),
 - Read the bounding boxes. Do they match the intended layout?
 - Then run the `check_interference` tool and take a `get_screenshot`.
 - A part that is not connected is still free: add the missing joint.
+
+## Fits and clearances between mating parts
+Model nominal sizes, and record the fit in the label or in `Params`, for example `Bore Ø22 H7`. Don't model the tolerances themselves; check critical gaps with the `tolerance-stackup` skill.
+
+| Fit (ISO 286, hole basis) | Use | At Ø10: hole / shaft (mm) |
+|---|---|---|
+| H7/h6 | Sliding or locating; assembles by hand | +0/+0.015 / 0/−0.009 |
+| H7/g6 | Precise running fit | shaft −0.005/−0.014 |
+| H8/f7 | Loose running fit | +0/+0.022 / −0.013/−0.028 |
+| H7/k6 | Transition; light press | shaft +0.010/+0.001 |
+| H7/p6 | Press fit; permanent | shaft +0.024/+0.015 |
+
+- **Ball-bearing seats with a rotating shaft:** use k6 on the shaft and H7 in the housing. Add shoulders for axial location, with the shoulder diameter from the bearing catalogue.
+- Common deep-groove bearings (d × D × B, mm):
+
+  | Bearing | 608 | 6000 | 6001 | 6200 | 6201 | 6202 | 6204 |
+  |---|---|---|---|---|---|---|---|
+  | Size | 8×22×7 | 10×26×8 | 12×28×8 | 10×30×9 | 12×32×10 | 15×35×11 | 20×47×14 |
+
+  Size the bearing for life with the `machine-element-sizing` skill.
+- **3D-printed fits:** ISO fits don't apply. Use 0.2 mm clearance per side for sliding, 0.1 mm for snug, and 0 to −0.1 mm for press. Test-print a coupon first.
+- **Running clearance** between parts that move: at least 0.5 mm machined and 1 mm printed. Check it at both extremes of the motion.
 
 ## Live mode (no `execute_python`)
 Joints need Python, so in live mode assemble by placement instead:

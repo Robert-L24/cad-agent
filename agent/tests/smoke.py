@@ -1,4 +1,5 @@
-"""End-to-end check: server starts, tools load, bridge answers, interference is found.
+"""End-to-end check: server starts, tools load, bridge answers, interference is found,
+and every engineering skill script runs (FEA checked against a hand calculation).
 
 Run inside the container: docker run --rm cad-agent selftest
 """
@@ -6,6 +7,7 @@ Run inside the container: docker run --rm cad-agent selftest
 import asyncio
 import json
 import os
+import subprocess
 import sys
 
 from mcp import ClientSession, StdioServerParameters
@@ -40,7 +42,32 @@ h = asm.newObject("Part::Box", "H")
 JointObject.GroundedJoint(asm.newObject("Assembly::JointGroup", "Joints").newObject("App::FeaturePython", "Ground"), h)
 link = asm.newObject("App::Link", "HLink"); link.LinkedObject = h  # same spot as H: 1000 mm3
 doc.recompute()
+Part.makeBox(100, 10, 10).exportStep("/tmp/selftest/beam.step")  # cantilever for the FEA check
 """
+
+S = "/opt/cad-agent/skills"
+SCRIPTS = [  # one run of every skill script, the way the agent calls them
+    [f"{S}/machine-element-sizing/scripts/me_sizing.py", "bolt", "--size", "M10", "--load", "24000", "--n-bolts", "4", "--fatigue"],
+    [f"{S}/engineering-calc-report/scripts/calc_template.py"],
+    [f"{S}/material-selection/scripts/rank_materials.py", "--index", "stiff-beam", "--top", "3", "--out", "sel"],
+    [f"{S}/tolerance-stackup/scripts/stackup.py", f"{S}/tolerance-stackup/scripts/example_chain.csv", "--lsl", "0.1", "--usl", "0.6", "--out", "stack"],
+    [f"{S}/design-review-package/scripts/review_tables.py", "bom", f"{S}/design-review-package/scripts/example_bom.csv", "--qty", "500", "--out", "bom"],
+    [f"{S}/thermal-fluids-calc/scripts/thermo_fluids.py", "props", "--fluid", "Water", "--T", "40"],
+    [f"{S}/mechanics-visuals/scripts/mech_plots.py", "mohr", "--sx", "80", "--sy", "-40", "--txy", "30", "--out", "mohr"],
+    ["-c", "import ezdxf"],
+    # Steel cantilever 100x10x10, 100 N at the tip: hand calculation FL^3/3EI = 0.2 mm.
+    [f"{S}/quick-fea/scripts/fea.py", "beam.step", "--E", "200000", "--fix", "x[0] < 1e-3",
+     "--load", "x[0] > 99.999", "--force", "0,0,-100", "--size", "3", "--out", "beam"],
+]
+
+
+def run_scripts():
+    for args in SCRIPTS:
+        r = subprocess.run(["python", *args], cwd="/tmp/selftest", capture_output=True, text=True)
+        assert r.returncode == 0, f"{args[0]} failed:\n{r.stderr[-1500:]}"
+    fea = json.load(open("/tmp/selftest/beam.json"))["static"]
+    assert abs(fea["max_disp_mm"] / 0.2 - 1) < 0.05 and fea["equilibrium_error_pct"] < 1, fea
+    return fea["max_disp_mm"]
 
 
 def payload(result):
@@ -49,6 +76,7 @@ def payload(result):
 
 
 async def main():
+    os.makedirs("/tmp/selftest", exist_ok=True)
     # Pass the full environment like the agents do (the client default strips FREECAD_*).
     server = StdioServerParameters(
         command=sys.executable, args=["/opt/cad-agent/server.py"], env=dict(os.environ)
@@ -64,7 +92,9 @@ async def main():
     pairs = {(h["a"], h["b"]): h["volume_mm3"] for h in found["interferences"]}
     assert pairs == {("A", "B"): 125.0, ("A", "D"): 8.0, ("H", "HLink"): 1000.0}, found
     assert sorted(found["solids_checked"]) == ["A", "B", "C", "Cut", "D", "E", "H", "HLink", "K"], found
-    print(f"selftest OK: {len(names)} tools, interference found {pairs}")
+    disp = run_scripts()
+    print(f"selftest OK: {len(names)} tools, interference found {pairs}, "
+          f"{len(SCRIPTS)} skill scripts ran, cantilever FEA {disp:.4f} mm vs 0.2 mm by hand")
 
 
 asyncio.run(main())

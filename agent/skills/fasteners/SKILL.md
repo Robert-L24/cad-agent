@@ -54,7 +54,24 @@ nut    = fastener("ISO4032", (plate, [circle_edge(plate, 3.3, 0)]), "M6", Invert
 - If the part is inside an Assembly or App::Part, pass `container=` that same container. Otherwise the fastener lands at the part's local coordinates.
 
 ## Sizing
-- **Hole first.** Clearance holes and tap drills come from the `mechanical-design-rules` skill (M6: 6.6 clearance, 5.0 tap drill).
+- **Strength first.** Pick the size and grade with the `machine-element-sizing` skill (`bolt` command: preload, proof load, separation, fatigue). Don't choose them by eye.
+- **Hole next.** ISO 273 clearance holes, ISO 261 coarse tap drills, and ISO 4762 counterbores:
+
+  | Size | Clearance, normal | Close | Tap drill | Counterbore Ø × depth | Head Ø |
+  |---|---|---|---|---|---|
+  | M2 | 2.4 | 2.2 | 1.6 | 4.4 × 2.2 | 3.8 |
+  | M2.5 | 2.9 | 2.7 | 2.05 | 5.5 × 2.7 | 4.5 |
+  | M3 | 3.4 | 3.2 | 2.5 | 6.5 × 3.3 | 5.5 |
+  | M4 | 4.5 | 4.3 | 3.3 | 8 × 4.4 | 7 |
+  | M5 | 5.5 | 5.3 | 4.2 | 10 × 5.4 | 8.5 |
+  | M6 | 6.6 | 6.4 | 5.0 | 11 × 6.5 | 10 |
+  | M8 | 9.0 | 8.4 | 6.8 | 15 × 8.6 | 13 |
+  | M10 | 11.0 | 10.5 | 8.5 | 18 × 10.8 | 16 |
+  | M12 | 13.5 | 13.0 | 10.2 | 20 × 13 | 18 |
+
+  - Keep at least 1.5×D from the hole centre to an edge.
+  - Leave about 2×D of free space around the head for a wrench or key.
+  - In 3D-printed parts, use heat-set inserts (hole about 0.9 × the insert's outer diameter) rather than tapping.
 - **Through-bolt length** must be at least clamp thickness + washer(s) + nut height + 2 thread pitches. Round up to the next value in `Length`.
   - Example: M6 through 8 mm with washer and nut needs 8 + 1.6 + 5.2 + 2 = 16.8, so use 20.
 - **Into a tapped hole:** length = clamp thickness + engagement.

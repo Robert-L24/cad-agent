@@ -5,6 +5,7 @@ FROM debian:12-slim
 
 ARG TARGETARCH
 ARG FREECAD_VERSION=26.3
+ARG COOLPROP_VERSION=8.1.0
 ARG ROBUST_MCP_VERSION=0.8.0
 ARG ROBUST_MCP_SHA256=3c4e9099845174ac40f7f2c00bd1a14517ad10fe9d4a64aa7f730e847e143a68
 ARG FASTENERS_VERSION=V0.6.04-beta
@@ -12,16 +13,22 @@ ARG FASTENERS_SHA256=fa5613f4515ea042c28e72afa01c28fa4c511f543085208791c1faeae80
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl bzip2 git ripgrep procps \
+        ca-certificates curl bzip2 git ripgrep procps poppler-utils \
         xvfb xauth libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
-# FreeCAD from conda-forge: same recipe for arm64 and amd64.
+# FreeCAD from conda-forge: same recipe for arm64 and amd64. The engineering skills' Python
+# packages are solved together with it, so gmsh shares FreeCAD's OpenCASCADE. CoolProp has no
+# conda build that fits, so it comes from PyPI. `python` on PATH is this environment.
 RUN arch=$([ "$TARGETARCH" = arm64 ] && echo linux-aarch64 || echo linux-64) \
     && curl -fsSL "https://micro.mamba.pm/api/micromamba/$arch/latest" | tar -xj -C /usr/local bin/micromamba \
     && micromamba create -y -p /opt/freecad -c conda-forge "freecad=$FREECAD_VERSION" python=3.12 \
+        scipy pint scikit-fem python-gmsh ezdxf \
+    && /opt/freecad/bin/pip install --no-cache-dir "CoolProp==$COOLPROP_VERSION" \
     && micromamba clean -afy \
-    && rm -rf /opt/freecad/include && find /opt/freecad -name '*.a' -delete
+    && rm -rf /opt/freecad/include && find /opt/freecad -name '*.a' -delete \
+    && ln -s /opt/freecad/bin/python /usr/local/bin/python \
+    && ln -s /opt/freecad/bin/python /usr/local/bin/python3
 
 # MCP server in its own venv, so its deps never mix with FreeCAD's.
 RUN /opt/freecad/bin/python -m venv /opt/mcp \
@@ -42,7 +49,8 @@ RUN cd /tmp \
 RUN useradd -m -u 1000 -s /bin/bash agent && mkdir /work && chown agent /work
 USER agent
 ENV PATH=/home/agent/.local/bin:/home/agent/.opencode/bin:$PATH \
-    DISABLE_AUTOUPDATER=1
+    DISABLE_AUTOUPDATER=1 \
+    MPLBACKEND=Agg
 RUN curl -fsSL https://claude.ai/install.sh | bash \
     && curl -fsSL https://opencode.ai/v2/install | bash
 

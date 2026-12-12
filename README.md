@@ -1,11 +1,18 @@
 # cad-agent: an AI mechanical designer for FreeCAD, in one Docker image
 
-You describe a part or an assembly, and the agent builds it in FreeCAD 26.3:
-- parametric bodies;
-- assembly joints;
-- standard screws, nuts and washers;
-- an interference check;
-- a STEP export.
+You describe a part or an assembly, and the agent engineers it in FreeCAD 26.3, in three steps:
+1. **Requirements.** It works out what is needed before any CAD, asking you about what's missing:
+   - usage;
+   - functional requirements;
+   - load cases;
+   - life and reliability;
+   - cost and volume;
+   - constraints.
+2. **Design.** It follows standard practice (Shigley). It sizes each part against its failure modes before modelling. It then builds:
+   - parametric bodies;
+   - assembly joints;
+   - standard screws, nuts and washers.
+3. **Proof.** It runs calculations (bolts, shafts, bearings, springs, welds, gears, fatigue), FEA of stressed parts, tolerance stack-ups, DFM and cost checks, and an interference check. It then writes a report that traces every requirement to the calculation or simulation that verifies it.
 
 Results land in your folder.
 
@@ -18,7 +25,13 @@ docker run -it --rm -e ANTHROPIC_API_KEY -v "$PWD":/work cad-agent
 ```
 - **Where you chat:** right there in your terminal.
 - `/exit` (or Ctrl+D twice) stops everything.
-- **What you get:** designs are saved to `./designs/` as `.FCStd` and `.step` files. Open them in FreeCAD 26.3 on your computer; install the Fasteners workbench there too, so screws show up as real fasteners. After the agent changes a design, reopen it there (File → Revert).
+- **What you get:** one folder per design, `./designs/<name>/`, containing:
+  - `requirements.md`: the design brief;
+  - `<name>.FCStd` and `<name>.step`: the model;
+  - `calcs/` and `fea/`: the scripts and simulation runs, which you can re-run;
+  - `report.md`: the summary of calculations and simulations, with PASS/FAIL against each requirement.
+
+  Open the model in FreeCAD 26.3 on your computer. Install the Fasteners workbench there too, so screws show up as real fasteners. After the agent changes a design, reopen it there (File → Revert).
 - **One-shot run:** `docker run --rm -e ANTHROPIC_API_KEY -v "$PWD":/work cad-agent -p "design a pillow block for a 608 bearing"`
 
 **Getting the image:**
@@ -69,6 +82,29 @@ Live mode is **not a sandbox**: the agent drives your own FreeCAD.
 
 Use the default mode for work you don't want touching your machine.
 
+## Built-in skills
+The agent loads a skill when the task calls for it. The calculation scripts run inside the container.
+
+| Skill | What it covers |
+|---|---|
+| freecad-assembly | Joints, ISO 286 fits, bearing seats, running clearances |
+| fasteners | ISO screws, nuts and washers, plus clearance and tap-drill sizes |
+| machine-element-sizing | Bolted joints, shaft fatigue (DE-Goodman), bearing L10 life, springs, welds, spur gears (Shigley) |
+| quick-fea | Linear static and modal FEA of a part (gmsh + scikit-fem), with mesh convergence and a hand-calculation check |
+| engineering-calc-report | Unit-checked calculations (pint) and the report format |
+| material-selection | Ranking materials by Ashby performance index |
+| tolerance-stackup | Worst-case, RSS and Monte Carlo stack-ups |
+| dfm-review | Manufacturability rules and cost drivers for CNC, sheet metal, moulding, casting and 3D printing |
+| design-review-package | Requirements matrix, DFMEA, BOM cost roll-up, risk register |
+| thermal-fluids-calc | Pressure drop, heat exchangers, fins, fluid properties (CoolProp) |
+| mechanics-visuals | Shear and moment diagrams, Mohr's circle, S–N curves for the report |
+| drawing-gdt-review | Reviewing drawings and GD&T callouts |
+| linkage-synthesis | Four-bar and six-bar linkages that trace a given path |
+
+From [BaratiLab/mechanical-engineering-skills](https://github.com/BaratiLab/mechanical-engineering-skills), we left out:
+- the CAD generators, which overlap with FreeCAD: CadQuery, Query2CAD and sketch-to-CAD;
+- the additive-manufacturing research skills (LPBF, melt pool, SLS, print monitoring), the CFD skill (needs OpenFOAM), and the teaching and teardown skills. These need large extra installs such as PyTorch, OpenFOAM or Thermo-Calc, or are outside assembly design.
+
 ## Add your own skills and tools
 Everything goes in your mounted folder, so no rebuild is needed. Restart the container to load changes.
 
@@ -97,10 +133,13 @@ A broken tool file is skipped with a message; it doesn't stop the other tools. T
 ```bash
 docker run --rm cad-agent selftest
 ```
-This starts FreeCAD, loads all tools and runs the interference check on a test assembly. It needs no API key.
+This checks the image without an API key:
+- It starts FreeCAD, loads all tools, and runs the interference check on a test assembly.
+- It runs every engineering script once.
+- It runs an FEA of a cantilever and compares it with the hand calculation.
 
 ## Updating versions
-The FreeCAD, Robust MCP and Fasteners versions are `ARG`s at the top of the `Dockerfile`. The two add-on downloads are checked against SHA-256 checksums: update the checksum together with the version, then run the selftest.
+The FreeCAD, CoolProp, Robust MCP and Fasteners versions are `ARG`s at the top of the `Dockerfile`. The two add-on downloads are checked against SHA-256 checksums: update the checksum together with the version, then run the selftest.
 
 ## Layout
 ```
@@ -108,7 +147,9 @@ Dockerfile                      FreeCAD 26.3 (conda-forge) + Robust MCP 0.8.0 + 
 agent/entrypoint.sh             starts FreeCAD on a virtual screen (or connects to yours), then the agent
 agent/server.py                 the MCP server plus tools/*.py and /work/tools/*.py
 agent/AGENTS.md                 the agent's built-in instructions
-agent/skills/                   built-in skills: freecad-assembly, fasteners, mechanical-design-rules
+agent/skills/                   built-in skills: freecad-assembly and fasteners (ours), plus 11 engineering
+                                skills from BaratiLab/mechanical-engineering-skills (see THIRD_PARTY_NOTICES.md)
+agent/THIRD_PARTY_NOTICES.md    where the BaratiLab skills come from, their MIT license, and what was changed
 agent/tools/interference.py     built-in tool, and the example to copy
 agent/tests/smoke.py            the selftest
 ```
@@ -116,3 +157,4 @@ agent/tests/smoke.py            the selftest
 **Limits:**
 - On Linux hosts, the mounted folder must be writable by uid 1000.
 - The image is about 5–6 GB on disk, mostly FreeCAD.
+- The FEA is linear-elastic, one solid at a time, with no contact. Gear checks are Lewis screening only. The report says when a physical test or a fuller analysis is still needed.
