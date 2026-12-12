@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
 """Ashby-style material selection.
 
-  python rank_materials.py --index stiff-beam [--minimize-cost] [--Tmin 120]
-                   [--sy-min 100] [--exclude ceramic,natural] [--top 8] [--out sel]
+  python rank_materials.py --db calcs/materials.csv --index stiff-beam [--minimize-cost]
+                   [--Tmin 120] [--sy-min 100] [--exclude ceramic,natural] [--top 8] [--out sel]
 
-Ranks materials in references/materials.csv by the performance index
-(larger is better), applies hard constraints, writes <out>.json, <out>_chart.png.
+Ranks the candidate materials in --db (columns as in the material-data skill's template,
+values fetched from cited sources) by the performance index (larger is better), applies
+hard constraints, writes <out>.json, <out>_chart.png. Blank cells mean "not looked up".
 """
 import argparse
 import csv
 import json
 import math
-import os
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DB = os.path.join(HERE, "..", "references", "materials.csv")
 
 # index: (formula on E [Pa], sy [Pa], rho, description)
 INDICES = {
@@ -33,21 +31,26 @@ INDICES = {
 }
 
 
-def load():
+def num(v):
+    return float(v) if v and v.strip() else math.nan  # blank or missing column: not looked up
+
+
+def load(path):
     rows = []
-    with open(DB) as f:
+    with open(path) as f:
         for r in csv.DictReader(f):
             rows.append({"name": r["name"], "family": r["family"],
-                         "E": float(r["E_GPa"]) * 1e9, "rho": float(r["rho_kg_m3"]),
-                         "sy": float(r["sy_MPa"]) * 1e6, "KIC": float(r["KIC_MPa_sqrtm"]),
-                         "cost": float(r["cost_usd_kg"]), "k": float(r["k_W_mK"]),
-                         "alpha": max(float(r["alpha_ue_K"]), 0.1), "Tmax": float(r["Tmax_C"]),
-                         "notes": r["notes"]})
+                         "E": num(r.get("E_GPa")) * 1e9, "rho": num(r.get("rho_kg_m3")),
+                         "sy": num(r.get("sy_MPa")) * 1e6, "KIC": num(r.get("KIC_MPa_sqrtm")),
+                         "cost": num(r.get("cost_usd_kg")), "k": num(r.get("k_W_mK")),
+                         "alpha": max(num(r.get("alpha_ue_K")), 0.1), "Tmax": num(r.get("Tmax_C")),
+                         "notes": r.get("notes", ""), "source": r.get("source", "")})
     return rows
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--db", required=True, help="candidate materials CSV with cited sources")
     p.add_argument("--index", required=True, choices=INDICES)
     p.add_argument("--minimize-cost", action="store_true", help="divide index by cost/kg (per-mass indices)")
     p.add_argument("--Tmin", type=float, help="required service temperature C")
@@ -62,22 +65,21 @@ def main():
     fn, formula, desc = INDICES[a.index]
     excl = {s.strip() for s in a.exclude.split(",") if s.strip()}
     passed, rejected = [], []
-    for m in load():
-        why = []
+    for m in load(a.db):
+        why = []  # "not >=" also rejects a blank (NaN) value: unknown can't pass a hard limit
         if m["family"] in excl: why.append("family excluded")
-        if a.Tmin is not None and m["Tmax"] < a.Tmin: why.append(f"Tmax {m['Tmax']}C < {a.Tmin}")
-        if a.sy_min is not None and m["sy"] / 1e6 < a.sy_min: why.append("sy too low")
-        if a.E_min is not None and m["E"] / 1e9 < a.E_min: why.append("E too low")
-        if a.KIC_min is not None and m["KIC"] < a.KIC_min: why.append("KIC too low")
+        if a.Tmin is not None and not m["Tmax"] >= a.Tmin: why.append(f"Tmax {m['Tmax']}C < {a.Tmin}")
+        if a.sy_min is not None and not m["sy"] / 1e6 >= a.sy_min: why.append("sy too low or unknown")
+        if a.E_min is not None and not m["E"] / 1e9 >= a.E_min: why.append("E too low or unknown")
+        if a.KIC_min is not None and not m["KIC"] >= a.KIC_min: why.append("KIC too low or unknown")
+        M = fn(m) / (m["cost"] if a.minimize_cost else 1)
+        if math.isnan(M): why.append("a property this index needs is blank")
         if why:
             rejected.append({"name": m["name"], "reasons": why})
             continue
-        M = fn(m)
-        if a.minimize_cost:
-            M /= m["cost"]
         passed.append({"name": m["name"], "family": m["family"], "index": M, "notes": m["notes"],
                        "E_GPa": m["E"] / 1e9, "sy_MPa": m["sy"] / 1e6, "rho": m["rho"],
-                       "cost_usd_kg": m["cost"]})
+                       "cost_usd_kg": m["cost"], "source": m["source"]})
     passed.sort(key=lambda d: -d["index"])
     best = passed[0]["index"] if passed else 1
     for d in passed:

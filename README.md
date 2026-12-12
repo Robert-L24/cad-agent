@@ -1,21 +1,17 @@
 # cad-agent: an AI mechanical designer for FreeCAD, in one Docker image
 
-You describe a part or an assembly, and the agent engineers it in FreeCAD 26.3, in three steps:
-1. **Requirements.** It works out what is needed before any CAD, asking you about what's missing:
-   - usage;
-   - functional requirements;
-   - load cases;
-   - life and reliability;
-   - cost and volume;
-   - constraints.
-2. **Design.** It follows standard practice (Shigley).
-   - It reuses what already exists before modelling anything new: parts and designs in your folder, then stock catalogue parts from the web.
-   - It sizes each part against its failure modes before modelling it.
-   - It then builds:
-     - parametric bodies;
-     - assembly joints;
-     - standard screws, nuts and washers.
-3. **Proof.** It runs calculations (bolts, shafts, bearings, springs, welds, gears, fatigue), FEA of stressed parts, tolerance stack-ups, DFM and cost checks, and an interference check. It then writes a report that traces every requirement to the calculation or simulation that verifies it.
+You describe a part or an assembly, and the agent engineers it in FreeCAD 26.3. It works in three stages, and checks with you before moving from one to the next:
+
+| Stage | What happens | You get |
+|---|---|---|
+| **1. Preliminary design** | Quick concepts and mechanism iterations: simple bodies, motion and range of travel, first-order sizing of the critical parts | A concept model, screenshots, `summary.md` |
+| **2. Detailed design** | Final geometry, stock parts, fasteners and fits, materials with cited data, sizing against every failure mode (Shigley), FEA, tolerance stack-ups, interference check | The model and STEP, `report.md` tracing every requirement to the calculation or simulation that proves it |
+| **3. Manufacturing-ready** | DFM review with the changes applied, tolerances and fits per part, STEP/STL per part, BOM with cost and lead time | A `manufacturing/` folder and the final report |
+
+- **Which stage:** the agent works out the stage from your request. "Try a few gripper mechanisms" starts at stage 1. "Here's my concept, detail it" starts at 2.
+- **How deep:** it works only as deep as the stage needs, so quick iterations stay quick.
+- **Before any CAD:** it captures the requirements: usage, functional requirements, load cases, life and reliability, cost and volume, constraints. It asks you about whatever is missing for the current stage.
+- **Reuse first:** it looks for parts in your folder and for stock parts on the web before modelling anything new.
 
 Results land in your folder.
 
@@ -29,10 +25,12 @@ docker run -it --rm -e ANTHROPIC_API_KEY -v "$PWD":/work cad-agent
 - **Where you chat:** right there in your terminal.
 - `/exit` (or Ctrl+D twice) stops everything.
 - **What you get:** one folder per design, `./designs/<name>/`, containing:
+  - `status.md`: the current stage, the decisions made and what's next;
   - `requirements.md`: the design brief;
   - `<name>.FCStd` and `<name>.step`: the model;
-  - `calcs/` and `fea/`: the scripts and simulation runs, which you can re-run;
-  - `report.md`: the summary of calculations and simulations, with PASS/FAIL against each requirement.
+  - `summary.md` (stage 1) or `report.md` (stages 2–3): the results, with PASS/FAIL against each requirement;
+  - `calcs/` and `fea/`: the tool outputs and scripts, including `calcs/materials.csv` with a source for every material value;
+  - `manufacturing/` (stage 3).
 
   Open the model in FreeCAD 26.3 on your computer. Install the Fasteners workbench there too, so screws show up as real fasteners. After the agent changes a design, reopen it there (File → Revert).
 - **One-shot run:** `docker run --rm -e ANTHROPIC_API_KEY -v "$PWD":/work cad-agent -p "design a pillow block for a 608 bearing"`
@@ -62,7 +60,7 @@ Claude models are the tested path. Other models vary a lot in how well they driv
 
 ## Reusing parts
 Before modelling a part, the agent looks for one to reuse, in this order:
-1. Parts and earlier designs anywhere in your folder: `.FCStd`, `.step`, `.iges` and `.stl` files.
+1. Parts and earlier designs anywhere in your folder, found with the `find_parts` tool.
 2. Stock parts:
    - screws, nuts and washers from the built-in Fasteners workbench;
    - other catalogue parts from the web: bearings, rails, motors, couplings, extrusions, and so on.
@@ -70,12 +68,33 @@ Before modelling a part, the agent looks for one to reuse, in this order:
 
 It models a new part only when none of these fits. The report's BOM marks every part as reused, bought or made.
 
+**The parts catalogue, `parts/catalog.md`,** is how the agent knows what a file is. A STEP file stores only a name (often a part number), and nothing about purpose, ratings or supplier.
+- **Format:** one section per file. Its heading is the path; the bullets give what it is, part number, source, key data, material, interfaces and status. The format is in `agent/skills/parts-catalog/SKILL.md`.
+- **Who writes it:** the agent adds an entry whenever it downloads a part or finishes a design stage. You can add entries for parts you already have.
+- **What `find_parts` searches:**
+  - the catalogue;
+  - the names stored inside STEP and FreeCAD files;
+  - each file's measured size: bounding box, volume, bore and shaft diameters. Measurements are cached in `parts/.scan-cache.json`.
+- **Files without an entry:** the agent identifies them from their names and size, or by importing them and looking. It then writes an entry for you to confirm.
+
 There's no special "download part" tool. For web parts the agent uses web search, reads pages, and has a shell with `curl`:
 1. It finds the manufacturer's STEP file.
 2. It downloads the file to `parts/`.
 3. It imports the file with `import_step` and checks its size against the datasheet.
 
 Many part portals (McMaster-Carr, Misumi, TraceParts) need a login, which the agent can't do. Download the file yourself into `parts/` and tell the agent its name.
+
+## Material data
+No material property tables ship with the image. The agent fetches each value from a reliable source and records it, with the URL and date, in the design's `calcs/materials.csv`:
+- producer and mill datasheets;
+- ASM and MatWeb;
+- SteelNumber;
+- CAMPUS for plastics;
+- the maker's datasheet for printing filaments.
+
+The list and the rules are in `agent/skills/material-data/SKILL.md`. For example, it uses specification minimums for strength checks, and the build direction for printed parts.
+- Some of these sites block automated access. The agent then looks for the producer's datasheet PDF, or asks you for one.
+- The bolt property classes (ISO 898-1), weld electrode classes and spring-wire constants inside the sizing calculator stay built in. These are standard definitions rather than looked-up data.
 
 ## Live mode: watch it build in your own FreeCAD
 Use this if you'd rather see every change live, at full speed, in FreeCAD on your computer:
@@ -101,6 +120,7 @@ Every tool is one file in `agent/tools/`. The skill next to it holds the know-ho
 |---|---|---|
 | CAD modelling and assembly | ~170 FreeCAD tools (Robust MCP server) | freecad-assembly, fasteners |
 | Interference check | `check_interference` (interference.py) | freecad-assembly |
+| Find parts to reuse | `find_parts` (parts.py, scanner in parts/) | parts-catalog |
 | FEA, static and modal | `run_fea` (fea.py) | quick-fea |
 | Bolts, shafts, bearings, springs, welds, gears (Shigley) | `size_machine_element` (machine_elements.py) | machine-element-sizing |
 | Tolerance stack-up | `tolerance_stackup` (tolerance_stackup.py) | tolerance-stackup |
@@ -109,9 +129,10 @@ Every tool is one file in `agent/tools/`. The skill next to it holds the know-ho
 | DFMEA ranking and BOM cost roll-up | `review_tables` (design_review.py) | design-review-package |
 | Report figures: beam diagrams, Mohr's circle, S–N curves | `mechanics_plot` (mechanics_plots.py) | mechanics-visuals |
 | Linkages that trace a path | `synthesize_linkage`, `check_linkage` (linkage.py) | linkage-synthesis |
+| Material properties from cited sources | no tool: web search and fetch | material-data |
 | Calculation reports, DFM review, drawing and GD&T review | no tool: know-how only | engineering-calc-report, dfm-review, drawing-gdt-review |
 
-**Not available yet:** CFD, contact or nonlinear FEA, and dynamic or multibody simulation. When a check needs one of these, the agent says so in its report and uses a conservative fallback.
+**Not available yet:** CFD, contact or nonlinear FEA, dynamic or multibody simulation, and 2-D drawings (the MCP server has no TechDraw tools). When a check needs one of these, the agent says so in its report and uses a conservative fallback.
 
 The code behind the calculation tools lives in the skill folders. It is unchanged from upstream, so newer versions can be copied over it.
 
@@ -153,7 +174,7 @@ docker run --rm cad-agent selftest
 ```
 This checks the image without an API key:
 - It starts FreeCAD, loads all tools, and runs the interference check on a test assembly.
-- It calls every calculation tool once.
+- It calls every engineering tool once, including `find_parts` and a material ranking from a cited-source file.
 - It runs an FEA of a cantilever and compares it with the hand calculation.
 
 ## Updating versions
@@ -165,11 +186,13 @@ Dockerfile                      FreeCAD 26.3 (conda-forge) + Robust MCP 0.8.0 + 
 agent/entrypoint.sh             starts FreeCAD on a virtual screen (or connects to yours), then the agent
 agent/server.py                 the MCP server plus tools/*.py and /work/tools/*.py
 agent/AGENTS.md                 the agent's built-in instructions
-agent/skills/                   built-in skills: freecad-assembly and fasteners (ours), plus 11 engineering
-                                skills from BaratiLab/mechanical-engineering-skills (see THIRD_PARTY_NOTICES.md)
+agent/skills/                   built-in skills: freecad-assembly, fasteners, parts-catalog and material-data (ours),
+                                plus 11 engineering skills from BaratiLab/mechanical-engineering-skills
+                                (see THIRD_PARTY_NOTICES.md)
 agent/THIRD_PARTY_NOTICES.md    where the BaratiLab skills come from, their MIT license, and what was changed
 agent/tools/                    one file per tool: interference.py (FreeCAD example), fea.py (example of a tool
-                                that runs a program), and the other calculation tools. _run.py is their shared helper.
+                                that runs a program; its script is in a subfolder, like parts.py and parts/), and the
+                                other calculation tools. _run.py is their shared helper.
 agent/tests/smoke.py            the selftest
 ```
 

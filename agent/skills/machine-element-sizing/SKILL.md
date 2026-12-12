@@ -13,7 +13,7 @@ All numbers come from `scripts/me_sizing.py`. Do not do sizing arithmetic in you
 
 1. **Identify the element and load case.** Static vs fatigue; steady vs alternating components; operating speed.
 2. **Collect inputs in SI (N, mm, MPa, N·mm, rpm).** Convert user units first and state the conversion. If a required input is missing:
-   - material strengths → look up in `references/materials.md` and state the source row;
+   - material strengths → fetch them following the `material-data` skill, and cite the source;
    - stress concentration Kf/Kfs → use the first-iteration defaults in `references/defaults.md`, flag them as assumptions;
    - anything else → ask.
 3. **Run the calculator** (`python scripts/me_sizing.py <cmd> --help` for options):

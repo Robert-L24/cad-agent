@@ -22,7 +22,11 @@ Changes: a few lines in the SKILL.md files:
 - They point to FreeCAD instead of CadQuery and other skills not included here.
 - Reports are written as Markdown files.
 
-The scripts are unchanged.
+Also, so that no material property tables ship with this agent:
+- `material-selection/references/materials.csv` and `machine-element-sizing/references/materials.md` were removed;
+- `material-selection/scripts/rank_materials.py` reads the candidate materials from a `--db` CSV with cited sources, treats blank or missing columns as not looked up, and passes each row's `source` through.
+
+The other scripts are unchanged.
 
 ```
 MIT License
